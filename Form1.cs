@@ -6,6 +6,7 @@ using System.Diagnostics;
 using System.Net;
 using System.IO;
 using System.Drawing;
+using System.Linq;
 
 using CmlLib.Core;
 using CmlLib.Core.Auth;
@@ -462,6 +463,16 @@ namespace Kiwi
             await LoginMicrosoft();
         }
 
+        private static bool IsCancelled(Exception ex)
+        {
+            if (ex is OperationCanceledException)
+                return true;
+
+            var aggregate = ex as AggregateException;
+            return aggregate != null &&
+                   aggregate.Flatten().InnerExceptions.Any(e => e is OperationCanceledException);
+        }
+
         private async Task LoginMicrosoft()
         {
             if (isBusy)
@@ -490,6 +501,12 @@ namespace Kiwi
                 SetStatus("Logged in as " + session.Username);
 
                 btnLaunch.Enabled = true;
+            }
+            catch (Exception ex) when (IsCancelled(ex))
+            {
+                session = null;
+                txtUsername.Text = "";
+                SetStatus("Login cancelled.");
             }
             catch (Exception ex)
             {

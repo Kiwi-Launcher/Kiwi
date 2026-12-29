@@ -220,7 +220,7 @@
             this.numRAM.Size = new System.Drawing.Size(28, 18);
             this.numRAM.TabIndex = 9;
             this.numRAM.Value = new decimal(new int[] {
-            2,
+            4,
             0,
             0,
             0});
