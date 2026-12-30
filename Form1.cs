@@ -64,10 +64,10 @@ namespace Kiwi
             "https://github.com/SynArchive/OptiFine-Archive/raw/refs/heads/main/1.8.9/OptiFine_1.8.9_HD_U_M5.jar";
 
         private const string FpsOptimizerUrl =
-            "https://github.com/Hellfire1235/FPSBooster-1.8.9/releases/download/minecraft/FPSBooster-1.8.9.jar";
+            "https://mediafilez.forgecdn.net/files/2271/480/BetterFps-1.2.0.jar";
 
         private const string SmeariomUrl =
-            "https://mediafilez.forgecdn.net/files/10673/689/smeariom-1.0.9-forge-1.8.9.jar";
+            "https://mediafilez.forgecdn.net/files/4856/293/foamfix-0.6.3a-anarchy-1.8.x.jar";
 
         private const string MemoryLeakFixUrl =
             "https://mediafilez.forgecdn.net/files/10522/273/memoryleakfix-1.8.9-forge-1.0.0.jar";
