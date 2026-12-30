@@ -7,6 +7,8 @@ using System.Net;
 using System.IO;
 using System.Drawing;
 using System.Linq;
+using System.Runtime.InteropServices;
+using DiscordRPC;
 
 using CmlLib.Core;
 using CmlLib.Core.Auth;
@@ -53,6 +55,18 @@ namespace Kiwi
         private bool forgeInstalled = false;
 
         private Process currentProcess;
+        private Process minecraftProcess;
+        private DiscordRpcClient discordClient;
+        private Timer discordTimer;
+        private string currentDiscordPresence = "";
+
+        private const string DiscordApplicationId = "1587647292633252106";
+
+        [DllImport("user32.dll")]
+        private static extern IntPtr GetForegroundWindow();
+
+        [DllImport("user32.dll", SetLastError = true)]
+        private static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint processId);
         private TimeSpan lastCpuTime;
         private Stopwatch cpuStopwatch;
         private Timer usageTimer;
@@ -107,6 +121,7 @@ namespace Kiwi
             usage.Text = "CPU: 0% | Memory: 0 MB";
 
             StartUsageMonitor();
+            StartDiscordRPC();
 
             lblStatus.Text = "Initializing Kiwi...";
 
@@ -134,7 +149,6 @@ namespace Kiwi
 
                 Directory.CreateDirectory(modsDirectory);
 
-                // Load saved Forge installation
                 forgeVersionFile = Path.Combine(
                     minecraftDirectory,
                     "kiwi-forge-version.txt"
@@ -146,7 +160,6 @@ namespace Kiwi
 
                 await InstallPerformanceMods();
 
-                // Automatic Microsoft login
                 SetStatus("Automatically logging into Microsoft...");
 
                 await LoginMicrosoft();
@@ -171,7 +184,6 @@ namespace Kiwi
             }
         }
 
-        // Restore Forge installation from disk
         private void LoadForgeInstallation()
         {
             try
@@ -204,7 +216,6 @@ namespace Kiwi
             }
         }
 
-        // Save Forge installation to disk
         private void SaveForgeInstallation()
         {
             if (string.IsNullOrEmpty(forgeVersion))
@@ -370,6 +381,93 @@ namespace Kiwi
             usageTimer.Interval = 1000;
             usageTimer.Tick += UsageTimer_Tick;
             usageTimer.Start();
+        }
+
+
+        private void StartDiscordRPC()
+        {
+            try
+            {
+                discordClient = new DiscordRpcClient(DiscordApplicationId);
+                discordClient.Initialize();
+
+                discordTimer = new Timer();
+                discordTimer.Interval = 1000;
+                discordTimer.Tick += DiscordTimer_Tick;
+                discordTimer.Start();
+            }
+            catch
+            {
+                if (discordTimer != null)
+                {
+                    discordTimer.Stop();
+                    discordTimer.Dispose();
+                    discordTimer = null;
+                }
+
+                if (discordClient != null)
+                {
+                    discordClient.Dispose();
+                    discordClient = null;
+                }
+            }
+        }
+
+        private void DiscordTimer_Tick(object sender, EventArgs e)
+        {
+            if (discordClient == null)
+                return;
+
+            try
+            {
+                IntPtr foregroundWindow = GetForegroundWindow();
+                uint foregroundProcessId;
+                GetWindowThreadProcessId(foregroundWindow, out foregroundProcessId);
+
+                if (foregroundWindow == Handle)
+                {
+                    SetDiscordPresence(
+                        "launcher",
+                        "Kiwi Launcher",
+                        "Getting ready to launch"
+                    );
+                    return;
+                }
+
+                if (minecraftProcess != null && !minecraftProcess.HasExited &&
+                    foregroundProcessId == (uint)minecraftProcess.Id)
+                {
+                    SetDiscordPresence(
+                        "minecraft",
+                        "Playing Minecraft 1.8.9",
+                        "Optimized with Kiwi"
+                    );
+                    return;
+                }
+
+                if (currentDiscordPresence != "")
+                {
+                    discordClient.ClearPresence();
+                    currentDiscordPresence = "";
+                }
+            }
+            catch
+            {
+            }
+        }
+
+        private void SetDiscordPresence(string key, string details, string state)
+        {
+            if (currentDiscordPresence == key || discordClient == null)
+                return;
+
+            discordClient.SetPresence(new RichPresence
+            {
+                Details = details,
+                State = state
+            });
+
+            currentDiscordPresence = key;
         }
 
         private void UsageTimer_Tick(object sender, EventArgs e)
@@ -572,7 +670,6 @@ namespace Kiwi
 
                 await launcher.InstallAsync(forgeVersion);
 
-                // Remember the installation
                 SaveForgeInstallation();
 
                 SetProgress(100);
@@ -654,7 +751,6 @@ namespace Kiwi
                 SetProgress(0);
                 SetStatus("Preparing Forge 1.8.9...");
 
-                // Only install Forge if it has not been registered
                 if (!forgeInstalled || string.IsNullOrEmpty(forgeVersion))
                 {
                     SetStatus("Installing Forge 1.8.9...");
@@ -692,6 +788,7 @@ namespace Kiwi
                 SetStatus("Starting Minecraft...");
 
                 process.Start();
+                minecraftProcess = process;
 
                 SetProgress(100);
                 SetStatus("Minecraft 1.8.9 launched!");
@@ -748,6 +845,24 @@ namespace Kiwi
             {
                 usageTimer.Stop();
                 usageTimer.Dispose();
+            }
+
+            if (discordTimer != null)
+            {
+                discordTimer.Stop();
+                discordTimer.Dispose();
+            }
+
+            if (discordClient != null)
+            {
+                discordClient.Dispose();
+                discordClient = null;
+            }
+
+            if (minecraftProcess != null)
+            {
+                minecraftProcess.Dispose();
+                minecraftProcess = null;
             }
 
             if (cpuStopwatch != null)
